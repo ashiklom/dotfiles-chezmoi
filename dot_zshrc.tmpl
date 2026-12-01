@@ -90,6 +90,14 @@ fi
 (( $+commands[atuin] )) && eval "$(atuin init zsh)"
 (( $+commands[fnm] )) && eval "$(fnm env --use-on-cd --shell zsh)"
 
+# pnpm (default PNPM_HOME locations used by https://get.pnpm.io)
+if [[ "$OSTYPE" == darwin* ]]; then
+  export PNPM_HOME="$HOME/Library/pnpm"
+else
+  export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
+fi
+[[ -d "$PNPM_HOME/bin" ]] && path=("$PNPM_HOME/bin" $path)
+
 MY_SPACKDIR="$HOME/projects/src/spack"
 if [ -f "$MY_SPACKDIR/share/spack/setup-env.sh" ]; then
   source "$MY_SPACKDIR/share/spack/setup-env.sh"
