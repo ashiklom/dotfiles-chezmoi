@@ -25,7 +25,7 @@ If you are already using `tidyverse` packages (e.g., `dplyr`, `tidyr`, `tibble`,
 If you've loaded `dplyr`, consistently use `tibble::tibble` instead of `data.frame`.
 If `purrr` is already installed, use `purrr::map` and other `purrr` functions instead of `lapply`, `vapply`, etc.
 
-For grouped operations, prefer the `.by` argument; e.g. `summarize(..., .by = c(column1, column2))`, not `group_by(c(column1, column2) |> summarize(...)`.
+For grouped operations, prefer the `.by` argument; e.g. `summarize(..., .by = c(column1, column2))`, not `group_by(column1, column2) |> summarize(...)`.
 
 # Pipes
 
@@ -48,8 +48,8 @@ In files that define functions (including in R packages and for `targets` projec
 Use `requireNamespace(package)` only with an `if` statement to define alternate behavior if a package is absent; for example:
 
 ```r
-if (!requireNamespace("ggplot")) {
-  warning("ggplot is not installed. falling back to base R plotting.")
+if (!requireNamespace("ggplot2", quietly = TRUE)) {
+  warning("ggplot2 is not installed. falling back to base R plotting.")
 }
 ```
 

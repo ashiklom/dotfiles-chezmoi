@@ -1,6 +1,6 @@
 ---
 name: python-dev
-description: Use this skill whenever writing, debugging, or reviewing Python code. Triggers include any Python script creation, code refactoring, debugging Python errors, package management with pip/conda, virtual environment setup, test writing, or when the user mentions .py files or Python-specific tools/libraries. Apply these patterns for code structure, logging, error handling, and architectural preferences.
+description: Use this skill whenever writing, debugging, or reviewing Python code. Triggers include any Python script creation, code refactoring, debugging Python errors, test writing, or when the user mentions .py files or Python-specific tools/libraries. Apply these patterns for code structure, logging, error handling, and architectural preferences.
 ---
 
 # Dependencies
@@ -9,10 +9,10 @@ If you need to install, update, or otherwise modify Python dependencies, use the
 
 # Python version
 
-Assume you are using Python 3.10 or greater; older versions have reached end of life.
+Assume you are using Python 3.11 or greater; older versions have reached end of life.
 This means you can safely use the following:
 
-- Improved type hinting, with less reliance on `Typing` module
+- Improved type hinting, with less reliance on the `typing` module
     - Generics can be used --- such as `list[str]` and `dict[str, int]` --- without needing to use `List`, `Dict`, etc. from the `Typing` module
     - Can use `|` for union types. For example, use `str | None` instead of `Optional[str]` and `int | float` instead of `Union[int, float]`
 
@@ -99,23 +99,23 @@ This means you can safely use the following:
 
 - `graphlib` standard library module with `graphlib.TopologicalSorter` method
 
-- Structural pattern matching with `match <...>` statement. For more examples, see `pattern-matching.md`.
+- Structural pattern matching with `match <...>` statement (`case 401 | 403:`, `case Point(x=0, y=y):`, `case _:`). For examples, see `pattern-matching.md`.
+
+- `tomllib` standard library module for reading TOML files (`tomllib.load(f)` with `f` opened in binary mode)
+
+- `typing.Self` for methods that return an instance of their own class
 
     ```python
-    def http_error(status):
-        match status:
-            case 400:
-                return "Bad request"
-            case 404:
-                return "Not found"
-            case 418:
-                return "I'm a teapot"
-            # Combine multiple cases with `|`
-            case 401 | 403:
-                return "Not allowed"
-            case _:
-                return "Something's wrong with the internet"
+    from typing import Self
+
+    class Shape:
+        def with_scale(self, factor: float) -> Self:
+            ...
     ```
+
+- `enum.StrEnum`, whose members are also strings (useful for string-valued options)
+
+- Exception groups (`ExceptionGroup`) and `except*` for handling multiple concurrent errors, plus `exception.add_note(...)` to attach context to an exception before re-raising
 
 # Logging
 
@@ -134,7 +134,7 @@ class BenchmarkResults:
     mean_ms: float
     std_ms: float
 
-def render_text_report(list[BenchmarkResults]) -> str:
+def render_text_report(results: list[BenchmarkResults]) -> str:
     lines = [
         "Benchmark Report",
         "=" * 40,
