@@ -97,6 +97,18 @@ vim.api.nvim_create_autocmd("FileType", {
       silent = true,
       desc = "Unshow buffer"
     })
+    vim.keymap.set("n", "<leader>cd", function()
+      local dir = require('oil').get_current_dir(event.buf)
+      if not dir then
+        vim.notify("Oil buffer has no local directory", vim.log.levels.WARN)
+        return
+      end
+      vim.api.nvim_set_current_dir(dir)
+      vim.notify("cwd: " .. dir, vim.log.levels.INFO)
+    end, {
+      buffer = event.buf,
+      desc = "cd to oil directory"
+    })
   end
 })
 
