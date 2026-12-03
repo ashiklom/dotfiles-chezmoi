@@ -111,6 +111,16 @@ if [[ -f "$HOME/.local/share/aws_sso_comp" ]]; then
 fi
 
 {{- if .is_macos -}}
+{{- $userApp := joinPath .chezmoi.homeDir "Applications/ODAFileConverter.app/Contents/MacOS" -}}
+{{- $sysApp  := "/Applications/ODAFileConverter.app/Contents/MacOS" -}}
+{{- $dir     := ternary $userApp $sysApp (not (empty (stat $userApp))) -}}
+{{- if stat $dir }}
+ODACONVERTER_DIR="{{ $dir }}"
+path+=("$ODACONVERTER_DIR")
+{{- end }}
+{{- end }}
+
+{{- if .is_macos -}}
 {{- $userApp := joinPath .chezmoi.homeDir "Applications/WezTerm.app/Contents/MacOS" -}}
 {{- $sysApp  := "/Applications/WezTerm.app/Contents/MacOS" -}}
 {{- $dir     := ternary $userApp $sysApp (not (empty (stat $userApp))) -}}
