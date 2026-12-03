@@ -22,6 +22,11 @@ vim.keymap.set('n', "<leader>hh", function() require('gitsigns').preview_hunk() 
 vim.keymap.set('n', "<leader>hs", function() require('gitsigns').stage_hunk() end, {desc = "Stage hunk"})
 vim.keymap.set('n', "<leader>hx", function() require('gitsigns').reset_hunk() end, {desc = "Reset hunk"})
 vim.keymap.set('n', "<leader>hz", function() require('gitsigns').undo_stage_hunk() end, {desc = "Undo stage hunk"})
+local function visual_range() return {vim.fn.line('.'), vim.fn.line('v')} end
+vim.keymap.set('x', "<leader>hs", function() require('gitsigns').stage_hunk(visual_range()) end, {desc = "Stage selected lines"})
+vim.keymap.set('x', "<leader>hx", function() require('gitsigns').reset_hunk(visual_range()) end, {desc = "Reset selected lines"})
+-- stage_hunk on already-staged lines unstages them
+vim.keymap.set('x', "<leader>hz", function() require('gitsigns').stage_hunk(visual_range()) end, {desc = "Unstage selected lines"})
 vim.keymap.set('n', "<leader>hb", function() require('gitsigns').blame_line() end, {desc = "Blame line"})
 
 vim.pack.add({'https://github.com/sindrets/diffview.nvim'})
