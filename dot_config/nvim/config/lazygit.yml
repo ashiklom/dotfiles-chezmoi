@@ -1,0 +1,24 @@
+# Extra lazygit config, used only when lazygit is opened from Neovim
+# (added to LG_CONFIG_FILE in plugin/snacks.lua).
+
+# `q` hides the lazygit float (lazygit keeps running; <leader>lg restores it).
+# `Q` actually quits.
+keybinding:
+  universal:
+    quit: Q
+    quitWithoutChangingDirectory: <disabled>
+
+# Editing a file: hide the lazygit float first (synchronously, via
+# --remote-expr), then open the file in the window that was active before.
+os:
+  edit: 'nvim --server "$NVIM" --remote-expr "v:lua.LazygitHide()" >/dev/null; nvim --server "$NVIM" --remote {{filename}}'
+  editAtLine: 'nvim --server "$NVIM" --remote-expr "v:lua.LazygitHide()" >/dev/null; nvim --server "$NVIM" --remote {{filename}} && nvim --server "$NVIM" --remote-expr "cursor({{line}}, 1)" >/dev/null'
+  openDirInEditor: 'nvim --server "$NVIM" --remote-expr "v:lua.LazygitHide()" >/dev/null; nvim --server "$NVIM" --remote {{dir}}'
+  suspendOnEdit: false
+
+customCommands:
+  - key: q
+    context: global
+    description: Hide lazygit (Neovim)
+    command: nvim --server "$NVIM" --remote-expr "v:lua.LazygitHide()"
+    output: none
