@@ -1,0 +1,29 @@
+{{- $tools := list -}}
+{{- if .install_starship }}{{ $tools = concat $tools (list "starship") }}{{ end -}}
+{{- if .install_fzf }}{{ $tools = concat $tools (list "fzf" "fd") }}{{ end -}}
+{{- if .install_atuin }}{{ $tools = concat $tools (list "atuin") }}{{ end -}}
+{{- if .install_nvim }}{{ $tools = concat $tools (list "neovim" "ripgrep" "lazygit") }}{{ end -}}
+{{- if and .is_hpc $tools -}}
+#!/usr/bin/env bash
+# Install CLI tools on HPCs via mise. Re-runs when the tool selection changes.
+# Tools: {{ join " " $tools }}
+set -euo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+
+if ! command -v mise >/dev/null 2>&1; then
+{{- if .install_mise }}
+  echo "Installing mise..."
+  curl -fsSL https://mise.run | sh
+{{- else }}
+  echo "mise not found and install_mise=false; skipping tool installs" >&2
+  exit 0
+{{- end }}
+fi
+
+# GitHub API rate limits are easy to hit from shared login nodes; set
+# GITHUB_TOKEN beforehand if this fails.
+{{- range $tools }}
+mise use --global {{ . }}@latest
+{{- end }}
+{{- end }}

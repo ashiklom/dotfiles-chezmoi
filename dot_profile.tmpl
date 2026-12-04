@@ -23,6 +23,10 @@ _addpath "{{ .chezmoi.homeDir }}/.local/bin"
 _addpath "{{ .chezmoi.homeDir }}/.opencode/bin"
 _addpath "{{ .chezmoi.homeDir }}/.bun/bin"
 _addpath "{{ .chezmoi.homeDir }}/.pixi/bin"
+{{- if .is_hpc }}
+# mise-installed tools (shims work in batch jobs / non-interactive shells too)
+_addpath "${MISE_DATA_DIR:-${XDG_DATA_HOME:-{{ .chezmoi.homeDir }}/.local/share}/mise}/shims"
+{{- end }}
 
 if command -v nvim > /dev/null; then
   export EDITOR=nvim

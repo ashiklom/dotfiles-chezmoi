@@ -1,2 +1,11 @@
 UNLICENSE
 AGENTS.md
+
+{{- if .is_hpc }}
+# HPCs are bash-only
+.zshrc
+.zprofile
+.zimrc
+# Desktop-only
+.config/wezterm
+{{- end }}

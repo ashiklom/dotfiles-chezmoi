@@ -1,3 +1,16 @@
+{{- $is_hpc := promptBoolOnce . "is_hpc" "Is this a remote HPC (bash-only) machine" false -}}
+{{- $install_mise := false -}}
+{{- $install_starship := false -}}
+{{- $install_fzf := false -}}
+{{- $install_atuin := false -}}
+{{- $install_nvim := false -}}
+{{- if $is_hpc -}}
+{{-   $install_mise = promptBoolOnce . "install_mise" "Install mise if missing (used to install the tools below)" true -}}
+{{-   $install_starship = promptBoolOnce . "install_starship" "Install starship (prompt) via mise" true -}}
+{{-   $install_fzf = promptBoolOnce . "install_fzf" "Install fzf + fd via mise" true -}}
+{{-   $install_atuin = promptBoolOnce . "install_atuin" "Install atuin (shell history) via mise" true -}}
+{{-   $install_nvim = promptBoolOnce . "install_nvim" "Install neovim + ripgrep + lazygit via mise" true -}}
+{{- end -}}
 sourceDir: {{ .chezmoi.sourceDir }}
 
 data:
@@ -6,6 +19,12 @@ data:
   is_linux: {{ eq .chezmoi.os "linux" }}
   is_wsl: {{ and (eq .chezmoi.os "linux") (.chezmoi.kernel.osrelease | lower | contains "microsoft") }}
   is_nasa: {{ hasSuffix "nasa.gov" .chezmoi.fqdnHostname }}
+  is_hpc: {{ $is_hpc }}
+  install_mise: {{ $install_mise }}
+  install_starship: {{ $install_starship }}
+  install_fzf: {{ $install_fzf }}
+  install_atuin: {{ $install_atuin }}
+  install_nvim: {{ $install_nvim }}
 
   colors:
     text: "205;214;244"

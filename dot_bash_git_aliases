@@ -1,0 +1,277 @@
+#!/usr/bin/env bash
+# Bash port of the Zim `git` module (https://github.com/zimfw/git).
+# Aliases generated from zsh's `alias -L`; helper functions hand-ported.
+# Omitted: `G?` (git-alias-lookup).
+
+git-root() { command git rev-parse --show-toplevel; }
+git-dir() {
+  local d
+  d=$(command git rev-parse --git-dir) || return 1
+  (cd "$d" && pwd -P)
+}
+git-branch-current() { command git symbolic-ref -q --short HEAD; }
+
+# Print local branches whose upstream tracking status matches the args,
+# e.g. `git-branch-remote-tracking gone`.
+git-branch-remote-tracking() {
+  local name status rest
+  command git branch --format '%(refname:short) %(upstream:track,nobracket)' |
+    while read -r name status rest; do
+      [[ $status == "$1" && ${rest##* } == "${2-}" ]] && printf '%s\n' "$name"
+    done
+}
+
+git-branch-delete-interactive() {
+  local -a args=() remotes=()
+  local a remote reply
+  for a in "$@"; do [[ $a != -* ]] && args+=("$a"); done
+  if [[ " $* " == *" -r "* || " $* " == *" --remotes "* ]]; then
+    remotes=("${args[@]}")
+  else
+    for a in "${args[@]}"; do
+      remote=$(command git rev-parse --abbrev-ref "$a@{u}" 2>/dev/null) && remotes+=("$remote")
+    done
+  fi
+  command git branch --delete "$@" || return
+  (( ${#remotes[@]} )) || return 0
+  read -r -n 1 -p "Also delete remote branch(es) ${remotes[*]} [y/N]? " reply; echo
+  [[ $reply == [yY] ]] || return 0
+  for remote in "${remotes[@]}"; do
+    command git push "${remote%%/*}" ":${remote#*/}"
+  done
+}
+
+git-ignore-add() {
+  local root f
+  root=$(git-root) || return 1
+  for f in "$@"; do printf '%s\n' "$f" >> "$root/.gitignore"; done
+}
+
+git-stash-clear-interactive() {
+  local n reply
+  n=$(command git rev-list --walk-reflogs --count refs/stash -- 2>/dev/null) || return 1
+  (( n )) || return 0
+  read -r -n 1 -p "Clear $n stashed state(s) [y/N]? " reply; echo
+  [[ $reply == [yY] ]] && command git stash clear
+}
+
+git-stash-recover() {
+  command git rev-parse --is-inside-work-tree >/dev/null || return 1
+  if (( ! $# )); then
+    echo "usage: ${FUNCNAME[0]} <commit...>" >&2
+    return 2
+  fi
+  local c
+  for c in "$@"; do
+    command git update-ref -m "$(command git log -1 --pretty='format:%s' "$c")" refs/stash "$c"
+  done
+}
+
+git-submodule-remove() {
+  local root dir src
+  root=$(git-root) || return 1
+  dir=$(git-dir) || return 1
+  if (( $# != 1 )); then
+    echo "usage: ${FUNCNAME[0]} <path>" >&2
+    return 2
+  fi
+  src=$1
+  if ! command git -C "$root" config --file .gitmodules --get "submodule.$src.path" &>/dev/null; then
+    echo "${FUNCNAME[0]}: submodule not found: $src" >&2
+    return 1
+  fi
+  command git -C "$root" config --file "$dir/config" --remove-section "submodule.$src" &>/dev/null
+  command git -C "$root" config --file .gitmodules --remove-section "submodule.$src" &>/dev/null
+  command git -C "$root" add .gitmodules
+  command git -C "$root" rm --cached "$src" &>/dev/null
+  command rm -rf "${root:?}/$src" "${dir:?}/modules/$src"
+  return 0
+}
+
+git-submodule-move() {
+  local root src dst url
+  root=$(git-root) || return 1
+  if (( $# != 2 )); then
+    echo "usage: ${FUNCNAME[0]} <source> <destination>" >&2
+    return 2
+  fi
+  src=$1 dst=$2
+  url=$(command git -C "$root" config --file .gitmodules --get "submodule.$src.url")
+  if [[ -z $url ]]; then
+    echo "${FUNCNAME[0]}: submodule not found: $src" >&2
+    return 1
+  fi
+  command mkdir -p "$(dirname "$dst")" &&
+    git-submodule-remove "$src" &&
+    command git -C "$root" submodule add "$url" "$dst"
+}
+
+alias G=git
+alias G..='cd "$(git-root || echo .)"'
+alias GCO='GCo $(GCl)'
+alias GCT='GCt $(GCl)'
+alias GCa='git add $(GCl)'
+alias GCe='git mergetool $(GCl)'
+alias GCl='git --no-pager diff --name-only --diff-filter=U'
+alias GCo='git checkout --ours --'
+alias GCt='git checkout --theirs --'
+alias GR='git remote'
+alias GRS='git remote set-url'
+alias GRa='git remote add'
+alias GRl='git remote --verbose'
+alias GRm='git remote rename'
+alias GRp='git remote prune'
+alias GRs='git remote show'
+alias GRu='git remote update'
+alias GRx='git remote rm'
+alias GS='git submodule'
+alias GSI='git submodule update --init --recursive'
+alias GSa='git submodule add'
+alias GSf='git submodule foreach'
+alias GSi='git submodule init'
+alias GSl='git submodule status'
+alias GSm=git-submodule-move
+alias GSs='git submodule sync'
+alias GSu='git submodule update --remote'
+alias GSx=git-submodule-remove
+alias GW='git worktree'
+alias GWX='git worktree remove --force'
+alias GWa='git worktree add'
+alias GWl='git worktree list'
+alias GWm='git worktree move'
+alias GWp='git worktree prune'
+alias GWx='git worktree remove'
+alias Gb='git branch'
+alias GbG='git-branch-remote-tracking gone | xargs -r git branch --delete --force'
+alias GbL='git branch --list -vv --all'
+alias GbM='git branch --move --force'
+alias GbR='git branch --force'
+alias GbS='git show-branch --all'
+alias GbX='git-branch-delete-interactive --force'
+alias Gbc='git checkout -b'
+alias Gbd='git checkout --detach'
+alias Gbl='git branch --list -vv'
+alias Gbm='git branch --move'
+alias Gbn='git branch --no-contains'
+alias Gbs='git show-branch'
+alias Gbu='git branch --unset-upstream'
+alias Gbx=git-branch-delete-interactive
+alias Gc='git commit --verbose'
+alias GcA='git commit --verbose --patch'
+alias GcF='git commit --verbose --amend'
+alias GcO='git checkout --patch'
+alias GcP='git cherry-pick --no-commit'
+alias GcR='git reset "HEAD^"'
+alias GcS='git commit --verbose -S'
+alias GcU='git commit --squash'
+alias Gca='git commit --verbose --all'
+alias Gcf='git commit --amend --reuse-message HEAD'
+alias Gcm='git commit --message'
+alias Gco='git checkout'
+alias Gcp='git cherry-pick'
+alias Gcr='git revert'
+alias Gcs='git show --stat --patch --pretty=format:"${_git_log_fuller_format}"'
+alias Gcu='git commit --fixup'
+alias Gcv='git verify-commit'
+alias Gd='git ls-files'
+alias GdI='git ls-files --ignored --exclude-per-directory=.gitignore --cached'
+alias Gdc='git ls-files --cached'
+alias Gdi='git status --porcelain --ignored=matching | sed -n "s/^!! //p"'
+alias Gdk='git ls-files --killed'
+alias Gdm='git ls-files --modified'
+alias Gdu='git ls-files --other --exclude-standard'
+alias Gdx='git ls-files --deleted'
+alias Gf='git fetch'
+alias Gfa='git fetch --all'
+alias Gfc='git clone'
+alias Gfm='git pull --no-rebase'
+alias Gfp='git fetch --all --prune'
+alias Gfr='git pull --rebase'
+alias Gfu='git pull --ff-only --all --prune'
+alias Gg='git grep'
+alias GgL='git grep --files-without-match'
+alias Ggi='git grep --ignore-case'
+alias Ggl='git grep --files-with-matches'
+alias Ggv='git grep --invert-match'
+alias Ggw='git grep --word-regexp'
+alias Gh='git help'
+alias Ghw='git help --web'
+alias GiA='git add --patch'
+alias GiD='git diff --no-ext-diff --cached --word-diff'
+alias GiR='git reset --patch'
+alias GiU='git add --verbose --all'
+alias GiX='git rm --cached -rf'
+alias Gia='git add --verbose'
+alias Gid='git diff --no-ext-diff --cached'
+alias Gir='git reset'
+alias Giu='git add --verbose --update'
+alias Gix='git rm --cached -r'
+alias Gl='git log --date-order --pretty=format:"${_git_log_fuller_format}"'
+alias GlG='git log --date-order --graph --pretty=format:"${_git_log_oneline_medium_format}"'
+alias GlO='git log --date-order --pretty=format:"${_git_log_oneline_medium_format}"'
+alias Glc='git shortlog --summary --numbered --no-merges'
+alias Gld='git log --date-order --stat --patch --pretty=format:"${_git_log_fuller_format}"'
+alias Glf='git log --date-order --stat --patch --follow --pretty=format:"${_git_log_fuller_format}"'
+alias Glg='git log --date-order --graph --pretty=format:"${_git_log_oneline_format}"'
+alias Glo='git log --date-order --pretty=format:"${_git_log_oneline_format}"'
+alias Glr='git reflog'
+alias Gls='git log --date-order --stat --pretty=format:"${_git_log_fuller_format}"'
+alias Glv='git log --date-order --show-signature --pretty=format:"${_git_log_fuller_format}"'
+alias Gm='git merge'
+alias GmC='git merge --no-commit'
+alias GmF='git merge --no-ff'
+alias GmS='git merge -S'
+alias Gma='git merge --abort'
+alias Gmc='git merge --continue'
+alias Gms='git merge --squash'
+alias Gmt='git mergetool'
+alias Gmv='git merge --verify-signatures'
+alias Gp='git push'
+alias GpA='git push --all && git push --tags --no-verify'
+alias GpF='git push --force'
+alias Gpa='git push --all'
+alias Gpc='git push --set-upstream origin "$(git-branch-current 2>/dev/null)"'
+alias Gpf='git push --force-with-lease'
+alias Gpp='git pull origin "$(git-branch-current 2>/dev/null)" && git push origin "$(git-branch-current 2>/dev/null)"'
+alias Gpt='git push --tags'
+alias Gr='git rebase'
+alias GrS='git rebase --exec "git commit --amend --no-edit --no-verify -S"'
+alias Gra='git rebase --abort'
+alias Grc='git rebase --continue'
+alias Gri='git rebase --interactive --autosquash'
+alias Grs='git rebase --skip'
+alias Gs='git stash'
+alias GsS='git stash save --patch --no-keep-index'
+alias GsX=git-stash-clear-interactive
+alias Gsa='git stash apply'
+alias Gsd='git stash show --stat --patch'
+alias Gsi='git stash push --staged'
+alias Gsl='git stash list'
+alias Gsp='git stash pop'
+alias Gsr=git-stash-recover
+alias Gss='git stash save --include-untracked'
+alias Gsu='git stash show --patch | git apply --reverse'
+alias Gsw='git stash save --include-untracked --keep-index'
+alias Gsx='git stash drop'
+alias Gt='git tag'
+alias Gtl='git tag --list --sort=-committerdate'
+alias Gts='git tag --sign'
+alias Gtv='git verify-tag'
+alias Gtx='git tag --delete'
+alias GwC='git clean -d --force'
+alias GwD='git diff --no-ext-diff --word-diff'
+alias GwM='git mv -f'
+alias GwR='git reset --hard'
+alias GwS='git status'
+alias GwX='git rm -rf'
+alias Gwc='git clean --dry-run'
+alias Gwd='git diff --no-ext-diff'
+alias Gwm='git mv'
+alias Gwr='git reset --soft'
+alias Gws='git status --short --branch'
+alias Gwx='git rm -r'
+alias Gy='git switch'
+alias Gyc='git switch --create'
+alias Gyd='git switch --detach'
+
+# vim: set filetype=bash :

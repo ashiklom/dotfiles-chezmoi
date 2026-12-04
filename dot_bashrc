@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# Bash counterpart of ~/.zshrc, primarily for remote HPCs. On desktops zsh is
+# the interactive shell; bash is mainly what Claude Code's Bash tool runs.
+
+# System-wide definitions (RHEL-style; sets up Lmod `module`, etc.).
+# Debian-style /etc/bash.bashrc is sourced by bash itself.
+[ -f /etc/bashrc ] && . /etc/bashrc
+
+# Shared environment (PATH, EDITOR, ...). Login shells already got it from
+# ~/.bash_profile; non-login shells (Claude Code's Bash tool, `ssh host cmd`,
+# rsync) need it here. Must stay before the interactive guard.
+shopt -q login_shell || { [ -f "$HOME/.profile" ] && . "$HOME/.profile"; }
+
+# Everything below is for interactive shells only. Never print anything above
+# this line: it would break scp/sftp/rsync.
+case $- in
+  *i*) ;;
+  *) return ;;
+esac
+
+# ---------
+# Options (mirrors Zim's environment/input modules)
+# ---------
+
+HISTCONTROL=ignoreboth:erasedups
+HISTSIZE=50000
+HISTFILESIZE=50000
+shopt -s histappend histverify checkwinsize autocd cdspell globstar 2>/dev/null
+set -o noclobber
+
+# ^W stops at path separators (zsh: WORDCHARS without '/')
+bind '"\C-w": unix-filename-rubout' 2>/dev/null
+bind 'Space: magic-space' 2>/dev/null
+
+export LESS='--ignore-case --jump-target=4 --LONG-PROMPT --no-init --quit-if-one-screen --RAW-CONTROL-CHARS'
+export PAGER=less
+
+# Unset grep colors --- use the system defaults (which look much better)
+unset GREP_COLORS
+unset GREP_COLOR
+
+if [[ -f "$HOME/.dircolors" ]]; then
+  if command -v gdircolors &> /dev/null; then
+    eval "$(gdircolors "$HOME/.dircolors")"
+  elif command -v dircolors &> /dev/null; then
+    eval "$(dircolors "$HOME/.dircolors")"
+  fi
+fi
+
+# ---------
+# Completion
+# ---------
+
+if [[ -z ${BASH_COMPLETION_VERSINFO-} ]]; then
+  for _f in \
+    /usr/share/bash-completion/bash_completion \
+    /etc/bash_completion \
+    "${HOMEBREW_PREFIX:-/opt/homebrew}/etc/profile.d/bash_completion.sh"; do
+    if [[ -r $_f ]]; then
+      . "$_f"
+      break
+    fi
+  done
+  unset _f
+fi
+
+# ---------
+# Aliases (mirrors Zim's utility module + shared aliases)
+# ---------
+
+alias df='df -h'
+alias du='du -h'
+alias grep='grep --color=auto'
+alias ll='ls -lh'
+alias l='ll -A'
+alias lk='ll -Sr'
+alias lt='ll -tr'
+
+[ -f "$HOME/.bash_aliases" ] && . "$HOME/.bash_aliases"
+[ -f "$HOME/.bash_git_aliases" ] && . "$HOME/.bash_git_aliases"
+
+if ls --group-directories-first -d . &>/dev/null; then
+  alias ls='ls --group-directories-first --color=auto'
+fi
+
+# ---------
+# Tools
+# ---------
+
+# pnpm (default PNPM_HOME locations used by https://get.pnpm.io)
+if [[ "$OSTYPE" == darwin* ]]; then
+  export PNPM_HOME="$HOME/Library/pnpm"
+else
+  export PNPM_HOME="${XDG_DATA_HOME:-$HOME/.local/share}/pnpm"
+fi
+[[ -d "$PNPM_HOME/bin" ]] && PATH="$PNPM_HOME/bin:$PATH"
+
+command -v fnm &>/dev/null && eval "$(fnm env --use-on-cd --shell bash)"
+
+# Save history after every command (survives dropped SSH connections) and set
+# the terminal title to user@host:cwd (Zim termtitle).
+_bashrc_precmd() {
+  history -a
+  case $TERM in
+    xterm*|*256color|screen*|tmux*|alacritty|wezterm)
+      printf '\033]0;%s@%s:%s\007' "$USER" "${HOSTNAME%%.*}" "${PWD/#$HOME/\~}"
+      ;;
+  esac
+}
+PROMPT_COMMAND="_bashrc_precmd${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+
+# bash-preexec gives bash zsh-style precmd/preexec hooks; atuin requires it.
+# Must be sourced after anything else that edits PROMPT_COMMAND.
+[[ -f "$HOME/.bash-preexec.sh" ]] && . "$HOME/.bash-preexec.sh"
+
+if command -v fzf &>/dev/null; then
+  if command -v fd &>/dev/null; then
+    _fzf_compgen_path() { fd --hidden --follow --exclude .git . "$1"; }
+    _fzf_compgen_dir()  { fd --type d --hidden --follow --exclude .git . "$1"; }
+    export FZF_DEFAULT_COMMAND="fd --type f"
+    export FZF_CTRL_T_COMMAND="$FZF_DEFAULT_COMMAND"
+    export FZF_ALT_C_COMMAND="fd --type d"
+  fi
+  # `fzf --bash` needs fzf >= 0.48
+  eval "$(fzf --bash 2>/dev/null)"
+fi
+
+# atuin after fzf so atuin owns ^R
+command -v atuin &>/dev/null && eval "$(atuin init bash)"
+
+# ---------
+# Prompt
+# ---------
+
+if command -v starship &>/dev/null; then
+  eval "$(starship init bash)"
+else
+  if ! declare -F __git_ps1 &>/dev/null; then
+    for _f in \
+      /usr/share/git-core/contrib/completion/git-prompt.sh \
+      /usr/share/git/completion/git-prompt.sh \
+      /usr/lib/git-core/git-sh-prompt \
+      /etc/bash_completion.d/git-prompt; do
+      [[ -r $_f ]] && . "$_f" && break
+    done
+    unset _f
+  fi
+  if declare -F __git_ps1 &>/dev/null; then
+    PS1='\[\e[32m\]\u@\h\[\e[0m\]:\[\e[34m\]\w\[\e[35m\]$(__git_ps1 " (%s)")\[\e[0m\]\n\$ '
+  else
+    PS1='\[\e[32m\]\u@\h\[\e[0m\]:\[\e[34m\]\w\[\e[0m\]\n\$ '
+  fi
+fi
+
+# Deduplicate PATH
+PATH=$(printf '%s' "$PATH" | awk -v RS=: -v ORS=: '!seen[$0]++' | sed 's/:$//')
+export PATH
+
+# vim: set filetype=bash :

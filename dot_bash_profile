@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Login shells: bash reads this *instead of* ~/.profile, so source both.
+
+[ -f "$HOME/.profile" ] && . "$HOME/.profile"
+
+# ~/.bashrc sources /etc/bashrc (needed for `module` on HPCs) before bailing
+# out for non-interactive shells, so source it unconditionally.
+[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"
+
+# vim: set filetype=bash :

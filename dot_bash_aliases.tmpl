@@ -132,9 +132,12 @@ apache() {
   sed "s/Copyright \[yyyy\] \[name of copyright owner\]/Copyright $YEAR $OWNER_FULL/" "$LICENSEFILE" > $TARGET
 }
 
+{{- if not .is_hpc }}
+
 ghostic() {
   infocmp -x xterm-ghostty | ssh "$@" -- tic -x -
 }
+{{- end }}
 
 {{- if (.is_wsl) }}
 open() {

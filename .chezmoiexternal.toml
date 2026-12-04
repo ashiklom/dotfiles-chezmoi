@@ -53,3 +53,9 @@ stripComponents = 3
 type = "file"
 url = "https://raw.githubusercontent.com/catppuccin/gitui/refs/heads/main/themes/catppuccin-mocha.ron"
 refreshPeriod = "672h"
+
+# zsh-style precmd/preexec hooks for bash; required by atuin's bash integration
+[".bash-preexec.sh"]
+type = "file"
+url = "https://raw.githubusercontent.com/rcaloras/bash-preexec/master/bash-preexec.sh"
+refreshPeriod = "672h"
