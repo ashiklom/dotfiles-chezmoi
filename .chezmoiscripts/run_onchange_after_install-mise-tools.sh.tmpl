@@ -1,8 +1,9 @@
 {{- $tools := list -}}
+{{- $bins := dict "starship" "starship" "fzf" "fzf" "fd" "fd" "atuin" "atuin" "neovim" "nvim" "ripgrep" "rg" "lazygit" "lazygit" "tree-sitter" "tree-sitter" -}}
 {{- if .install_starship }}{{ $tools = concat $tools (list "starship") }}{{ end -}}
 {{- if .install_fzf }}{{ $tools = concat $tools (list "fzf" "fd") }}{{ end -}}
 {{- if .install_atuin }}{{ $tools = concat $tools (list "atuin") }}{{ end -}}
-{{- if .install_nvim }}{{ $tools = concat $tools (list "neovim" "ripgrep" "lazygit") }}{{ end -}}
+{{- if .install_nvim }}{{ $tools = concat $tools (list "neovim" "ripgrep" "lazygit" "tree-sitter") }}{{ end -}}
 {{- if and .is_hpc $tools -}}
 #!/usr/bin/env bash
 # Install CLI tools on HPCs via mise. Re-runs when the tool selection changes.
@@ -23,7 +24,71 @@ fi
 
 # GitHub API rate limits are easy to hit from shared login nodes; set
 # GITHUB_TOKEN beforehand if this fails.
+
+{{- if .host }}
+
+# Registered host "{{ .host }}": versions are pinned in .chezmoi.yaml.tmpl
 {{- range $tools }}
-mise use --global {{ . }}@latest
+mise use --global {{ . }}@{{ index $.mise_pins . | default "latest" }}
+{{- end }}
+{{- else }}
+
+# Unregistered host. Prebuilt Linux binaries are often linked against a newer
+# glibc than HPCs ship. If the latest release won't run, binary-search the
+# release list for the newest version that does and pin that instead. Add the
+# result to the host registry in .chezmoi.yaml.tmpl to skip this next time.
+glibc=$(ldd --version 2>/dev/null | head -n1 | grep -oE '[0-9]+\.[0-9]+$' || true)
+echo "System glibc: ${glibc:-unknown}"
+
+# runs TOOL VERSION BIN: does BIN from TOOL@VERSION execute? (installs if needed)
+runs() {
+  mise install --quiet "$1@$2" >/dev/null 2>&1 &&
+    mise exec "$1@$2" -- "$3" --version >/dev/null 2>&1
+}
+
+install_tool() {
+  local tool=$1 bin=$2 err
+  echo "== $tool"
+  mise use --global "$tool@latest"
+  if err=$(mise exec "$tool@latest" -- "$bin" --version 2>&1 >/dev/null); then
+    return 0
+  fi
+  if [[ $err != *GLIBC_* ]]; then
+    echo "WARNING: $tool@latest is installed but '$bin --version' failed:" >&2
+    echo "$err" >&2
+    return 0
+  fi
+
+  echo "$tool@latest needs a newer glibc than the system (${glibc:-unknown}); searching for an older release..."
+  local -a versions
+  mapfile -t versions < <(mise ls-remote "$tool" | grep -E '^v?[0-9]+(\.[0-9]+)*$' | sort -V)
+  # Invariant: versions[lo] runs (or lo=-1), versions[hi] doesn't.
+  local lo=-1 hi=$(( ${#versions[@]} - 1 )) mid
+  while (( hi - lo > 1 )); do
+    mid=$(( (lo + hi) / 2 ))
+    if runs "$tool" "${versions[mid]}" "$bin"; then
+      echo "   ${versions[mid]}: ok"
+      lo=$mid
+    else
+      echo "   ${versions[mid]}: too new"
+      hi=$mid
+    fi
+  done
+
+  if (( lo < 0 )); then
+    echo "WARNING: no release of $tool runs on this system; removing it" >&2
+    mise unuse --global "$tool" || true
+  else
+    echo "Pinning $tool@${versions[lo]}"
+    mise use --global "$tool@${versions[lo]}"
+  fi
+  # Delete the incompatible versions downloaded during the search
+  mise prune --yes --tools "$tool" || true
+}
+
+{{- range $tools }}
+install_tool {{ . }} {{ index $bins . }}
 {{- end }}
 {{- end }}
+{{- end }}
+

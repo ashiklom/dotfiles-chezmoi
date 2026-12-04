@@ -1,4 +1,18 @@
-{{- $is_hpc := promptBoolOnce . "is_hpc" "Is this a remote HPC (bash-only) machine" false -}}
+{{- /*
+  Registered hosts. Matched on FQDN; a match implies is_hpc and pins mise tool
+  versions whose latest prebuilt binaries need a newer glibc than the host has.
+  Tools without a pin get @latest. Unregistered HPCs fall back to probing each
+  tool at install time (see .chezmoiscripts/run_onchange_after_install-mise-tools.sh.tmpl).
+*/ -}}
+{{- $host := "" -}}
+{{- $mise_pins := dict -}}
+{{- if hasSuffix ".ycrc.yale.edu" .chezmoi.fqdnHostname -}}
+{{- /* Yale YCRC (McCleary, Bouchet, ...): RHEL 9, glibc 2.34 */ -}}
+{{-   $host = "ycrc" -}}
+{{-   $mise_pins = dict "atuin" "18.13.2" "tree-sitter" "0.25" -}}
+{{- end -}}
+
+{{- $is_hpc := or (ne $host "") (promptBoolOnce . "is_hpc" "Is this a remote HPC (bash-only) machine" false) -}}
 {{- $install_mise := false -}}
 {{- $install_starship := false -}}
 {{- $install_fzf := false -}}
@@ -9,7 +23,7 @@
 {{-   $install_starship = promptBoolOnce . "install_starship" "Install starship (prompt) via mise" true -}}
 {{-   $install_fzf = promptBoolOnce . "install_fzf" "Install fzf + fd via mise" true -}}
 {{-   $install_atuin = promptBoolOnce . "install_atuin" "Install atuin (shell history) via mise" true -}}
-{{-   $install_nvim = promptBoolOnce . "install_nvim" "Install neovim + ripgrep + lazygit via mise" true -}}
+{{-   $install_nvim = promptBoolOnce . "install_nvim" "Install neovim + ripgrep + lazygit + tree-sitter via mise" true -}}
 {{- end -}}
 sourceDir: {{ .chezmoi.sourceDir }}
 
@@ -20,6 +34,8 @@ data:
   is_wsl: {{ and (eq .chezmoi.os "linux") (.chezmoi.kernel.osrelease | lower | contains "microsoft") }}
   is_nasa: {{ hasSuffix "nasa.gov" .chezmoi.fqdnHostname }}
   is_hpc: {{ $is_hpc }}
+  host: {{ $host | quote }}
+  mise_pins: {{ $mise_pins | toJson }}
   install_mise: {{ $install_mise }}
   install_starship: {{ $install_starship }}
   install_fzf: {{ $install_fzf }}
